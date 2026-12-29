@@ -1,12 +1,8 @@
 """Async client for the Tap Electric private app API.
 
-Auth model (mirrors the app):
-- Log in with the LEGACY Firebase endpoint `relyingparty/verifyPassword`, which
-  returns a refresh token directly and does NOT trip the 2FA blocking function
-  that the modern `accounts:signInWithPassword` endpoint hits.
-- Refresh short-lived idTokens via securetoken.
-- If a refresh token is ever rejected (revoked/expired), transparently log in
-  again with the stored credentials.
+Auth: the user pastes a Firebase refresh token at setup. It is exchanged for
+short-lived idTokens via securetoken; if it is ever rejected, TapAuthError makes
+Home Assistant ask for a new one.
 """
 from __future__ import annotations
 
@@ -29,18 +25,9 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-# Legacy endpoint the Tap app uses (bypasses the 2FA blocking function).
-VERIFY_PASSWORD_URL = (
-    "https://www.googleapis.com/identitytoolkit/v3/relyingparty/verifyPassword"
-)
-
 
 class TapAuthError(Exception):
-    """Credentials / token rejected."""
-
-
-class TapTwoFactorRequired(TapAuthError):
-    """Login was blocked by a 2FA challenge."""
+    """Token rejected."""
 
 
 class TapApiError(Exception):
@@ -64,62 +51,24 @@ def _find_profile_id(obj: Any) -> str | None:
 
 
 class TapElectricClient:
-    """Handles login, token refresh and authenticated GETs."""
+    """Handles token refresh and authenticated GETs."""
 
     def __init__(
         self,
         session: aiohttp.ClientSession,
         *,
-        email: str | None = None,
-        password: str | None = None,
         refresh_token: str | None = None,
     ) -> None:
         self._session = session
-        self._email = email
-        self._password = password
         self._refresh_token = refresh_token
         self._id_token: str | None = None
         self._expires_at: float = 0.0
         self.profile_id: str | None = None
-        self.account_label: str | None = email
+        self.account_label: str | None = None
 
     @property
     def refresh_token(self) -> str | None:
         return self._refresh_token
-
-    async def _login(self) -> None:
-        if not (self._email and self._password):
-            raise TapAuthError("no credentials available to log in")
-        try:
-            async with self._session.post(
-                VERIFY_PASSWORD_URL,
-                params={"key": FIREBASE_API_KEY},
-                json={
-                    "email": self._email,
-                    "password": self._password,
-                    "returnSecureToken": True,
-                },
-            ) as resp:
-                body = await resp.text()
-                status = resp.status
-        except aiohttp.ClientError as err:
-            raise TapApiError(f"login connection error: {err}") from err
-
-        if status != 200:
-            message = body[:200]
-            try:
-                message = json.loads(body).get("error", {}).get("message", message)
-            except (ValueError, AttributeError):
-                pass
-            upper = message.upper()
-            if "2FA" in upper or "BLOCKING_FUNCTION" in upper or "SECOND" in upper:
-                raise TapTwoFactorRequired(message)
-            raise TapAuthError(f"login failed ({status}): {message}")
-
-        data = json.loads(body)
-        self._refresh_token = data.get("refreshToken")
-        self._id_token = data["idToken"]
-        self._expires_at = time.time() + int(data.get("expiresIn", 3600)) - 60
 
     async def _refresh_via_token(self) -> None:
         if not self._refresh_token:
@@ -153,14 +102,7 @@ class TapElectricClient:
     async def _ensure_token(self) -> None:
         if self._id_token and time.time() < self._expires_at:
             return
-        try:
-            await self._refresh_via_token()
-        except TapAuthError:
-            # No/stale refresh token -> fall back to a full login if we can.
-            if self._email and self._password:
-                await self._login()
-            else:
-                raise
+        await self._refresh_via_token()
 
     def _headers(self) -> dict[str, str]:
         headers = {

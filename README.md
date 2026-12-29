@@ -45,19 +45,48 @@ One **Tap Electric** device:
   sessions charged since v0.9.0.
 - **Preconditioning** (binary), **Last preconditioning**, **Preconditioning today / this week** —
   detects cabin heat/cool: power drawn after a charge has finished and settled.
+- **This month / Last month / Lifetime** — **sessions**, **energy** (kWh), **spend** (€)
+  and **avg price** (€/kWh) for each period, updated hourly.
+- **Recent sessions** — your last 10 sessions, for the card below, updated hourly.
+  Its attributes include the address of each charger.
+
+## Recent sessions card
+The integration comes with a dashboard card listing your latest sessions: where and
+when, kWh, cost, price per kWh, and average / max power. There is nothing extra to
+install; add a **Manual** card to your dashboard with:
+
+```yaml
+type: custom:tap-recent-sessions-card
+```
+
+Optional settings:
+
+| Setting | Default | |
+|---|---|---|
+| `title` | `Recent charging sessions` | Use `""` to hide it |
+| `limit` | `10` | Number of sessions to show (10 at most) |
+| `entity` | `sensor.tap_electric_recent_sessions` | Only needed if you renamed the sensor |
+
+If the card isn't found right after installing, refresh your browser.
 
 ## Options
 Integration → **Configure**:
 - **Poll interval while charging** (default 60s) and **while idle** (default 5 min).
   The integration polls quickly during a session and backs off when nothing is
   happening, so it's light on the API.
+- **Preconditioning: minutes idle after charge** (default 15) — how long the car must
+  draw no power before the charge counts as finished. Any power drawn after that, until
+  you unplug, counts as preconditioning.
+- **Preconditioning: minimum power** (default 0.1 kW) — anything below this counts as
+  no power. Also used for the average power sensor and to choose the poll interval.
 - **Live charging notifications (Android)** — enable and pick one or more
   companion-app devices. While charging you get a single *ongoing*, silently
   self-updating notification (since / speed / kWh / cost / €-per-kWh); it turns
   into a dismissable summary when you unplug. It stays pinned the whole time the
   car is connected and only re-sends on a meaningful change (a kWh step, default
   0.5 kWh, or a state change) to stay well under the companion app's 500/day push
-  cap. **Notification update step** tunes that kWh threshold.
+  cap. **Notification update step** tunes that kWh threshold, and **Tap action** sets
+  which dashboard opens when you tap the notification.
 
 If your access token is ever revoked (password change, sign-out-everywhere),
 Home Assistant prompts you to paste a new one — no need to remove the integration.

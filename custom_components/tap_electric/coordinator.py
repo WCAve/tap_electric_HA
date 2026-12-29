@@ -181,8 +181,8 @@ def _blank() -> dict[str, float]:
 def summarize_insights(data: Any) -> dict[str, dict]:
     """Reduce /insights to this-month / last-month / lifetime aggregates.
 
-    Only totals are kept - the per-session list (with charger addresses) is
-    intentionally dropped so location data never reaches Home Assistant.
+    Only totals are kept here; recent_sessions() returns the individual sessions,
+    including charger addresses.
     """
     result = {"this_month": _blank(), "last_month": _blank(), "lifetime": _blank()}
     if not isinstance(data, dict):
