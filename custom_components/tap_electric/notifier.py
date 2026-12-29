@@ -14,6 +14,7 @@ import logging
 from typing import Any
 
 from homeassistant.core import callback
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .coordinator import (
@@ -75,7 +76,7 @@ class TapChargingNotifier:
         self._energy_step = energy_step
         self._click_action = click_action
         self._tag = f"tap_charging_{entry.entry_id}"
-        self._unsub = None
+        self._unsubs: list = []
         self._reset()
 
     def _reset(self) -> None:
@@ -86,13 +87,17 @@ class TapChargingNotifier:
         self._last_session: dict | None = None
 
     def start(self) -> None:
-        self._unsub = self.coordinator.async_add_listener(self._handle)
+        # The companion app's notify actions may not exist yet during startup.
+        self._unsubs.append(async_at_started(self.hass, self._begin))
+
+    @callback
+    def _begin(self, _hass) -> None:
+        self._unsubs.append(self.coordinator.async_add_listener(self._handle))
         self._handle()
 
     def stop(self) -> None:
-        if self._unsub:
-            self._unsub()
-            self._unsub = None
+        while self._unsubs:
+            self._unsubs.pop()()
 
     @callback
     def _handle(self) -> None:

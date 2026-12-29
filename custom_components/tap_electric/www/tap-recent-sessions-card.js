@@ -14,7 +14,7 @@
  *   limit:   10                                   (optional, max rows to show)
  */
 
-const CARD_VERSION = "1.0.0";
+const CARD_VERSION = "1.0.1";
 
 class TapRecentSessionsCard extends HTMLElement {
   static getStubConfig() {
