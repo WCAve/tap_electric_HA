@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import TapApiError, TapAuthError
 from .const import DOMAIN
+from .power_stats import SessionPowerTracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,7 +43,8 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def __init__(
         self, hass, client, active_interval: int, idle_interval: int,
-        settle_seconds: int, min_power: float, store=None, restored=None,
+        settle_seconds: int, min_power: float, store, restored,
+        power_stats: SessionPowerTracker, power_store,
     ) -> None:
         super().__init__(
             hass, _LOGGER, name=DOMAIN,
@@ -54,6 +56,8 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._settle_seconds = settle_seconds
         self._min_power = min_power
         self._store = store
+        self.power_stats = power_stats
+        self._power_store = power_store
         self._pc_state = PC_DISCONNECTED
         self._pc_zero_since = None
         self._pc_last = None
@@ -132,6 +136,8 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         if self._run_precond(sessions, now):
             await self._save_precond()
+        if self.power_stats.update(sessions, now.timestamp()):
+            await self._power_store.async_save(self.power_stats.as_dict())
 
         power = max((s.get("speed_kw") or 0) for s in sessions) if sessions else 0.0
         drawing = power >= self._min_power

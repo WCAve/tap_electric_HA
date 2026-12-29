@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import TapCoordinator, TapInsightsCoordinator
+from .power_stats import SessionPowerTracker
 
 EUR = "EUR"
 NOT_CHARGING = "Not charging"
@@ -120,6 +121,25 @@ SENSORS: tuple[TapSensorDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class TapPowerStatDescription(SensorEntityDescription):
+    value_fn: Callable[[SessionPowerTracker, str | None], float | None]
+
+
+POWER_STAT_SENSORS: tuple[TapPowerStatDescription, ...] = (
+    TapPowerStatDescription(
+        key="avg_power", name="Average power draw this session",
+        device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, suggested_display_precision=1,
+        value_fn=SessionPowerTracker.average),
+    TapPowerStatDescription(
+        key="max_power", name="Max power draw this session",
+        device_class=SensorDeviceClass.POWER, state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, suggested_display_precision=1,
+        value_fn=SessionPowerTracker.maximum),
+)
+
+
 # ---------------- insights sensors (/1.0/insights) ----------------
 
 @dataclass(frozen=True, kw_only=True)
@@ -164,8 +184,9 @@ async def async_setup_entry(
     live: TapCoordinator = data["live"]
     insights: TapInsightsCoordinator = data["insights"]
     entities: list[SensorEntity] = [TapSensor(live, entry, d) for d in SENSORS]
+    entities += [TapPowerStatSensor(live, entry, d) for d in POWER_STAT_SENSORS]
     entities += [TapInsightsSensor(insights, entry, d) for d in INSIGHTS_SENSORS]
-    entities.append(TapRecentSessionsSensor(insights, entry))
+    entities.append(TapRecentSessionsSensor(insights, entry, live.power_stats))
     entities += [TapPrecondSensor(live, entry, d) for d in PRECOND_SENSORS]
     async_add_entities(entities)
 
@@ -214,6 +235,28 @@ class TapSensor(CoordinatorEntity[TapCoordinator], SensorEntity):
         }
 
 
+class TapPowerStatSensor(CoordinatorEntity[TapCoordinator], SensorEntity):
+    """Average / maximum power of the current session."""
+
+    _attr_has_entity_name = True
+    entity_description: TapPowerStatDescription
+
+    def __init__(self, coordinator, entry, description) -> None:
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
+        self._attr_device_info = _device(entry)
+
+    @property
+    def native_value(self) -> float | None:
+        sessions = self.coordinator.data.get("active_sessions") or []
+        if not sessions:
+            return 0
+        return self.entity_description.value_fn(
+            self.coordinator.power_stats, sessions[0].get("id")
+        )
+
+
 class TapInsightsSensor(CoordinatorEntity[TapInsightsCoordinator], SensorEntity):
     _attr_has_entity_name = True
     entity_description: TapInsightsDescription
@@ -237,15 +280,24 @@ class TapRecentSessionsSensor(CoordinatorEntity[TapInsightsCoordinator], SensorE
     _attr_has_entity_name = True
     _attr_icon = "mdi:history"
 
-    def __init__(self, coordinator, entry) -> None:
+    def __init__(self, coordinator, entry, power_stats: SessionPowerTracker) -> None:
         super().__init__(coordinator)
+        self._power_stats = power_stats
         self._attr_name = "Recent sessions"
         self._attr_unique_id = f"{entry.entry_id}_recent_sessions"
         self._attr_device_info = _device(entry)
 
     @property
     def _sessions(self) -> list[dict]:
-        return (self.coordinator.data or {}).get("recent_sessions") or []
+        # avg_kw / max_kw are None for sessions from before they were tracked.
+        return [
+            {
+                **s,
+                "avg_kw": self._power_stats.average(s["id"]),
+                "max_kw": self._power_stats.maximum(s["id"]),
+            }
+            for s in (self.coordinator.data or {}).get("recent_sessions") or []
+        ]
 
     @property
     def native_value(self) -> int:

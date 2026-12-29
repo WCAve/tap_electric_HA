@@ -14,7 +14,7 @@
  *   limit:   10                                   (optional, max rows to show)
  */
 
-const CARD_VERSION = "0.8.0";
+const CARD_VERSION = "0.9.0";
 
 class TapRecentSessionsCard extends HTMLElement {
   static getStubConfig() {
@@ -98,6 +98,9 @@ class TapRecentSessionsCard extends HTMLElement {
       const kwh = (Number(s.kwh) || 0).toFixed(1);
       const cost = this._eur(s.cost);
       const price = (Number(s.cost_per_kwh) || 0).toFixed(3);
+      const power = s.max_kw
+        ? `<div class="sub">avg ${Number(s.avg_kw).toFixed(1)} kW · max ${Number(s.max_kw).toFixed(1)} kW</div>`
+        : "";
       const live = s.ongoing
         ? `<span class="live" title="Charging now"></span>`
         : "";
@@ -107,6 +110,7 @@ class TapRecentSessionsCard extends HTMLElement {
           <div class="main">
             <div class="loc">${live}${this._esc(loc)}</div>
             <div class="sub">${this._esc(sub)}</div>
+            ${power}
           </div>
           <div class="nums">
             <div class="energy">${kwh} kWh</div>

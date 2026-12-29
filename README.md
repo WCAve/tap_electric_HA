@@ -40,6 +40,9 @@ One **Tap Electric** device:
 - **Charging status**, **Session energy** (kWh), **Charging power** (kW),
   **Session cost**, **Price per kWh**, **Charger**, **Operator**, **Location**,
   **Session start**
+- **Average / Max power draw this session** (kW) — the average only counts time
+  that power was flowing. Also shown per session on the recent sessions card, for
+  sessions charged since v0.9.0.
 - **Preconditioning** (binary), **Last preconditioning**, **Preconditioning today / this week** —
   detects cabin heat/cool: power drawn after a charge has finished and settled.
 

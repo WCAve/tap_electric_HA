@@ -31,6 +31,7 @@ from .const import (
 )
 from .coordinator import TapCoordinator, TapInsightsCoordinator
 from .notifier import TapChargingNotifier
+from .power_stats import SessionPowerTracker
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
@@ -90,9 +91,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     min_power = entry.options.get(CONF_PRECOND_MIN_POWER, DEFAULT_PRECOND_MIN_POWER)
     store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_precond")
     restored = await store.async_load()
+    power_store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_power")
+    power_stats = SessionPowerTracker(
+        min_power, max(900, 2 * scan_interval), await power_store.async_load()
+    )
     live = TapCoordinator(
         hass, client, scan_interval, idle_interval,
         settle_seconds, min_power, store, restored,
+        power_stats, power_store,
     )
     insights = TapInsightsCoordinator(hass, client)
     await live.async_config_entry_first_refresh()
