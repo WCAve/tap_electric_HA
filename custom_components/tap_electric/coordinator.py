@@ -60,6 +60,7 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._power_store = power_store
         self._pc_state = PC_DISCONNECTED
         self._pc_zero_since = None
+        self._pc_session = None  # session id the state belongs to
         self._pc_last = None
         self._pc_events: list = []
         if restored:
@@ -67,9 +68,19 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._pc_events = [
                 d for d in (_parse_dt(x) for x in restored.get("events", [])) if d
             ]
+            # Continue where we left off if the car is still in the same session;
+            # _run_precond starts over if it isn't.
+            self._pc_state = restored.get("state", PC_DISCONNECTED)
+            self._pc_zero_since = _parse_dt(restored.get("zero_since"))
+            self._pc_session = restored.get("session")
 
     def _run_precond(self, sessions, now) -> bool:
-        """Advance the state machine; return True if a new precond draw began."""
+        """Advance the state machine; return True if there is something to save."""
+        before = (self._pc_state, self._pc_zero_since, self._pc_session)
+        self._advance_precond(sessions, now)
+        return before != (self._pc_state, self._pc_zero_since, self._pc_session)
+
+    def _advance_precond(self, sessions, now) -> None:
         connected = len(sessions) > 0
         power = max((s.get("speed_kw") or 0) for s in sessions) if sessions else 0.0
         drawing = power >= self._min_power
@@ -77,7 +88,11 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not connected:
             self._pc_state = PC_DISCONNECTED
             self._pc_zero_since = None
-            return False
+            self._pc_session = None
+            return
+        if self._pc_session not in [s.get("id") for s in sessions]:
+            self._pc_session = sessions[0].get("id")
+            self._pc_state = PC_DISCONNECTED  # another session: start over
         if self._pc_state == PC_DISCONNECTED:
             self._pc_state = PC_AWAITING
             self._pc_zero_since = None
@@ -98,11 +113,9 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._pc_state = PC_PRECONDITIONING
                 self._pc_last = now
                 self._pc_events.append(now)
-                return True
         elif self._pc_state == PC_PRECONDITIONING:
             if not drawing:
                 self._pc_state = PC_SETTLED
-        return False
 
     def _precond_summary(self) -> dict[str, Any]:
         now = dt_util.utcnow()
@@ -122,6 +135,9 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._store.async_save({
             "last": self._pc_last.isoformat() if self._pc_last else None,
             "events": [e.isoformat() for e in self._pc_events],
+            "state": self._pc_state,
+            "zero_since": self._pc_zero_since.isoformat() if self._pc_zero_since else None,
+            "session": self._pc_session,
         })
 
     async def _async_update_data(self) -> dict[str, Any]:
