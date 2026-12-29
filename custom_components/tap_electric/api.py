@@ -138,6 +138,9 @@ class TapElectricClient:
         except aiohttp.ClientError as err:
             raise TapApiError(f"token refresh connection error: {err}") from err
 
+        if status == 429 or status >= 500:
+            # Google is busy or down; this says nothing about our token.
+            raise TapApiError(f"token refresh unavailable ({status}): {body[:200]}")
         if status != 200:
             raise TapAuthError(f"token refresh failed ({status}): {body[:200]}")
 
