@@ -78,6 +78,12 @@ Optional settings:
 | `title` | `Recent charging sessions` | Use `""` to hide it |
 | `limit` | `10` | Number of sessions to show (10 at most) |
 | `entity` | `sensor.tap_electric_recent_sessions` | Only needed if you renamed the sensor |
+| `power_entity` | `sensor.tap_electric_charging_power` | The power sensor for the curves, only needed if you renamed it |
+
+Tap a session to see its charging curve: the power from plugging in to unplugging. The
+curves come from Home Assistant's own history, so they also work for sessions from before
+you installed the card. Once that history is deleted (after 10 days by default), you see
+hourly averages instead. How detailed a curve is depends on how often the charger reports.
 
 If the card isn't found right after installing, refresh your browser.
 
