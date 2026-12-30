@@ -57,6 +57,23 @@ class FreeSocketsTest(unittest.TestCase):
         self.assertIsNone(loc.free_sockets(loc.count_sockets({})))
 
 
+class SpotAvailableTest(unittest.TestCase):
+    def test_states(self):
+        for connectors, expected in (
+            (("OCCUPIED", "INOPERATIVE", "AVAILABLE"), "available"),
+            (("AVAILABLE", "UNKNOWN"), "available"),
+            (("OCCUPIED", "INOPERATIVE"), "probably"),
+            (("OCCUPIED", "INOPERATIVE", "UNKNOWN"), "probably"),
+            (("OCCUPIED", "OCCUPIED_CHARGING"), "full"),
+            (("OCCUPIED", "UNKNOWN"), None),
+            (("UNKNOWN", None), None),
+            ((), None),
+        ):
+            with self.subTest(connectors):
+                counts = loc.count_sockets(location(*connectors))
+                self.assertEqual(loc.spot_available(counts), expected)
+
+
 class PlacesTest(unittest.TestCase):
     def test_places_and_labels(self):
         places = loc.places_in_sessions([

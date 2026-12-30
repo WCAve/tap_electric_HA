@@ -55,6 +55,10 @@ For each charging location you follow, a separate device with:
   reported *out of service* aren't counted, unless you choose to: some chargers
   report that when nobody is using them. The `free_at_most` attribute always
   includes them. The sensor shows *unknown* if no socket has a usable status.
+- **Spot available** — *Yes* if at least one socket is available, *Probably* if none
+  is but at least one is reported out of service, *No* if all are occupied. In
+  automations these states are `available`, `probably` and `full`. It is *unknown* if
+  none is available or out of service and a socket has no usable status.
 
 ## Recent sessions card
 The integration comes with a dashboard card listing your latest sessions: where and

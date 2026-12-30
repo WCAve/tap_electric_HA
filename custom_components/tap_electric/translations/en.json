@@ -85,5 +85,16 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "spot_available": {
+        "state": {
+          "available": "Yes",
+          "probably": "Probably",
+          "full": "No"
+        }
+      }
+    }
   }
 }

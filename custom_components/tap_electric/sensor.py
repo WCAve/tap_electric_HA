@@ -21,7 +21,14 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_COUNT_OUT_OF_SERVICE, DOMAIN
 from .coordinator import TapCoordinator, TapInsightsCoordinator, TapLocationCoordinator
-from .locations import count_sockets, free_at_most, free_sockets, place_label
+from .locations import (
+    SPOT_STATES,
+    count_sockets,
+    free_at_most,
+    free_sockets,
+    place_label,
+    spot_available,
+)
 from .power_stats import SessionPowerTracker
 
 EUR = "EUR"
@@ -193,6 +200,10 @@ async def async_setup_entry(
         TapFreeSocketsSensor(c, entry, live.places.get(c.location_id))
         for c in data["locations"]
     ]
+    entities += [
+        TapSpotAvailableSensor(c, entry, live.places.get(c.location_id))
+        for c in data["locations"]
+    ]
     async_add_entities(entities)
 
 
@@ -358,26 +369,51 @@ class TapPrecondSensor(CoordinatorEntity[TapCoordinator], SensorEntity):
         return self.entity_description.value_fn(precond)
 
 
-class TapFreeSocketsSensor(CoordinatorEntity[TapLocationCoordinator], SensorEntity):
-    """How many sockets are free at a followed location."""
+class TapLocationSensor(CoordinatorEntity[TapLocationCoordinator], SensorEntity):
+    """A sensor of a followed location."""
 
     _attr_has_entity_name = True
-    _attr_name = "Free sockets"
-    _attr_icon = "mdi:ev-station"
-    _attr_state_class = SensorStateClass.MEASUREMENT
+    _key: str
 
     def __init__(self, coordinator, entry, place: dict | None) -> None:
         super().__init__(coordinator)
         location_id = coordinator.location_id
-        self._count_out_of_service = location_id in (
-            entry.options.get(CONF_COUNT_OUT_OF_SERVICE) or []
-        )
-        self._attr_unique_id = f"{entry.entry_id}_{location_id}_free_sockets"
+        self._attr_unique_id = f"{entry.entry_id}_{location_id}_{self._key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{location_id}")},
             name=place_label(location_id, coordinator.data or place),
             manufacturer=(coordinator.data or {}).get("operator_name"),
             model="Charging location",
+        )
+
+
+class TapSpotAvailableSensor(TapLocationSensor):
+    """Whether there is a free spot at a followed location."""
+
+    _key = "spot_available"
+    _attr_name = "Spot available"
+    _attr_translation_key = "spot_available"
+    _attr_icon = "mdi:parking"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = SPOT_STATES
+
+    @property
+    def native_value(self) -> str | None:
+        return spot_available(count_sockets(self.coordinator.data or {}))
+
+
+class TapFreeSocketsSensor(TapLocationSensor):
+    """How many sockets are free at a followed location."""
+
+    _key = "free_sockets"
+    _attr_name = "Free sockets"
+    _attr_icon = "mdi:ev-station"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator, entry, place: dict | None) -> None:
+        super().__init__(coordinator, entry, place)
+        self._count_out_of_service = coordinator.location_id in (
+            entry.options.get(CONF_COUNT_OUT_OF_SERVICE) or []
         )
 
     @property

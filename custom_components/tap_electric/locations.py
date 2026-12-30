@@ -12,6 +12,12 @@ OCCUPIED = "occupied"
 OUT_OF_SERVICE = "out_of_service"
 UNKNOWN = "unknown"
 
+# Whether there is a spot. Not "yes"/"no": YAML turns an unquoted yes or no into a boolean.
+SPOT_AVAILABLE = "available"
+SPOT_PROBABLY = "probably"
+SPOT_FULL = "full"
+SPOT_STATES = [SPOT_AVAILABLE, SPOT_PROBABLY, SPOT_FULL]
+
 
 def _text(value: Any) -> str:
     """Tap pads some addresses with double spaces."""
@@ -72,6 +78,20 @@ def free_sockets(counts: dict[str, int], count_out_of_service: bool = False) -> 
         free += counts[OUT_OF_SERVICE]
         usable += counts[OUT_OF_SERVICE]
     return free if usable else None
+
+
+def spot_available(counts: dict[str, int]) -> str | None:
+    """Whether there is a spot, or None if that can't be told.
+
+    Out of service is "probably", as some chargers report idle sockets that way.
+    """
+    if counts[FREE]:
+        return SPOT_AVAILABLE
+    if counts[OUT_OF_SERVICE]:
+        return SPOT_PROBABLY
+    if counts[OCCUPIED] and not counts[UNKNOWN]:
+        return SPOT_FULL
+    return None
 
 
 def free_at_most(counts: dict[str, int]) -> int:
