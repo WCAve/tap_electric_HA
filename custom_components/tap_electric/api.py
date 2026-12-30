@@ -10,6 +10,7 @@ import json
 import logging
 import time
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -163,6 +164,10 @@ class TapElectricClient:
 
     async def async_get_insights(self) -> Any:
         return await self._get("/1.0/insights")
+
+    async def async_get_location(self, location_id: str) -> Any:
+        """One charging location with its chargers and outlets, as Tap returns it."""
+        return await self._get(f"/1.0/locations/{quote(location_id, safe='')}")
 
     async def async_validate(self) -> None:
         await self._ensure_token()

@@ -8,8 +8,10 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.typing import ConfigType
 
 from .api import TapElectricClient
 from .const import (
@@ -32,9 +34,11 @@ from .const import (
 from .coordinator import TapCoordinator, TapInsightsCoordinator
 from .notifier import TapChargingNotifier
 from .power_stats import SessionPowerTracker
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_URL = "/tap_electric_frontend/tap-recent-sessions-card.js"
 _CARD_REGISTERED = f"{DOMAIN}_card_registered"
@@ -79,6 +83,11 @@ async def _async_register_frontend_card(hass: HomeAssistant) -> None:
     _LOGGER.debug("Registered Tap Electric Lovelace card at %s", CARD_URL)
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async_setup_services(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _async_register_frontend_card(hass)
     session = async_get_clientsession(hass)
@@ -113,7 +122,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         notifier.start()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
-        "live": live, "insights": insights, "notifier": notifier,
+        "client": client, "live": live, "insights": insights, "notifier": notifier,
     }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))

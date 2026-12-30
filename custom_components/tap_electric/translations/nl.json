@@ -43,5 +43,17 @@
         }
       }
     }
+  },
+  "services": {
+    "get_location": {
+      "name": "Locatie ophalen",
+      "description": "Geeft een laadlocatie met de palen en aansluitingen, precies zoals Tap die stuurt. Experimenteel.",
+      "fields": {
+        "location_id": {
+          "name": "Locatie-ID",
+          "description": "Het attribuut location_id van de laadstatussensor."
+        }
+      }
+    }
   }
 }

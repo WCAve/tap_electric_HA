@@ -43,5 +43,17 @@
         }
       }
     }
+  },
+  "services": {
+    "get_location": {
+      "name": "Get location",
+      "description": "Returns a charging location with its chargers and outlets, exactly as Tap sends it. Experimental.",
+      "fields": {
+        "location_id": {
+          "name": "Location ID",
+          "description": "The location_id attribute of the charging status sensor."
+        }
+      }
+    }
   }
 }

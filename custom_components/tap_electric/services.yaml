@@ -1,0 +1,7 @@
+get_location:
+  fields:
+    location_id:
+      required: true
+      example: NLLMS-90347131
+      selector:
+        text:
