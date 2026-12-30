@@ -58,7 +58,9 @@ For each charging location you follow, a separate device with:
 - **Spot available** — *Yes* if at least one socket is available, *Probably* if none
   is but at least one is reported out of service, *No* if all are occupied. In
   automations these states are `available`, `probably` and `full`. It is *unknown* if
-  none is available or out of service and a socket has no usable status.
+  none is available or out of service and a socket has no usable status. This sensor
+  is named after the location, as Android Auto cuts off long names; rename the device
+  for a shorter one. The car shows the states as Available, Probably and Full.
 
 ## Recent sessions card
 The integration comes with a dashboard card listing your latest sessions: where and

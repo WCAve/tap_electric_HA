@@ -391,7 +391,9 @@ class TapSpotAvailableSensor(TapLocationSensor):
     """Whether there is a free spot at a followed location."""
 
     _key = "spot_available"
-    _attr_name = "Spot available"
+    # The location's main sensor, so it has no name of its own: Android Auto cuts off
+    # longer names.
+    _attr_name = None
     _attr_translation_key = "spot_available"
     _attr_icon = "mdi:parking"
     _attr_device_class = SensorDeviceClass.ENUM
