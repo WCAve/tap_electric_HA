@@ -3,6 +3,26 @@
     "step": {
       "user": {
         "title": "Tap Electric",
+        "description": "Je Tap-account is al gekoppeld.",
+        "menu_options": {
+          "location": "Vrije aansluitingen van een locatie tonen",
+          "account": "Een ander Tap-account koppelen"
+        }
+      },
+      "location": {
+        "title": "Locatie toevoegen",
+        "description": "Gebruikt het Tap-account dat al gekoppeld is.",
+        "data": {
+          "location": "Locatie",
+          "count_out_of_service": "Tel aansluitingen die buiten gebruik zijn gemeld als vrij"
+        },
+        "data_description": {
+          "location": "Kies een locatie waar je sinds versie 1.1.0 hebt geladen, of vul een locatie-ID van Tap in.",
+          "count_out_of_service": "Sommige palen melden een aansluiting als buiten gebruik wanneer er niemand staat. Zet dit aan als dat hier zo is."
+        }
+      },
+      "account": {
+        "title": "Tap Electric",
         "description": "Plak een toegangstoken voor je Tap-account (zie README / CAPTURE_TOKEN.md).",
         "data": {
           "refresh_token": "Toegangstoken"
@@ -19,11 +39,15 @@
     "error": {
       "invalid_token": "Dat token is geweigerd. Haal een nieuw token op.",
       "cannot_connect": "Kan de Tap Electric API niet bereiken.",
-      "unknown": "Onverwachte fout."
+      "unknown": "Onverwachte fout.",
+      "location_not_found": "Tap kan deze locatie niet vinden of is niet bereikbaar."
     },
     "abort": {
       "already_configured": "Dit Tap Electric-account is al ingesteld.",
-      "reauth_successful": "Opnieuw aanmelden geslaagd."
+      "reauth_successful": "Opnieuw aanmelden geslaagd.",
+      "location_added": "Toegevoegd. De locatie heeft een eigen apparaat met een sensor voor vrije aansluitingen.",
+      "location_already_added": "Deze locatie is al toegevoegd.",
+      "cannot_connect": "Tap Electric is nu niet verbonden. Probeer het later opnieuw."
     }
   },
   "options": {
@@ -33,6 +57,7 @@
         "description": "Laadmeldingen werken alleen op Android. Schakel ze in en kies een of meer apparaten met de companion-app.",
         "data": {
           "locations": "Toon vrije aansluitingen bij",
+          "count_out_of_service": "Tel 'buiten gebruik' als vrij bij",
           "scan_interval": "Pollinterval tijdens het laden (seconden)",
           "idle_scan_interval": "Pollinterval in rust (seconden)",
           "precond_settle_minutes": "Voorconditioneren: minuten rust na het laden",
@@ -43,7 +68,8 @@
           "notify_click_action": "Tik-actie: open dit dashboard"
         },
         "data_description": {
-          "locations": "Locaties waar je sinds versie 1.1.0 hebt geladen. Je kunt ook zelf een locatie-ID van Tap invullen."
+          "locations": "Locaties waar je sinds versie 1.1.0 hebt geladen. Je kunt ook zelf een locatie-ID van Tap invullen.",
+          "count_out_of_service": "Werkt alleen voor locaties die je hierboven kiest. Sommige palen melden een aansluiting als buiten gebruik wanneer er niemand staat."
         }
       }
     }

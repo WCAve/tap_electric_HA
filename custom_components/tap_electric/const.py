@@ -26,6 +26,8 @@ CONF_NOTIFY_ENERGY_STEP = "notify_energy_step"
 DEFAULT_NOTIFY_ENERGY_STEP = 0.5  # kWh added before the live notification re-sends
 CONF_NOTIFY_CLICK_ACTION = "notify_click_action"  # Lovelace path opened on tap
 CONF_LOCATIONS = "locations"  # location ids whose free sockets are followed
+# Those of them where sockets reported out of service are counted as free.
+CONF_COUNT_OUT_OF_SERVICE = "count_out_of_service"
 LOCATION_SCAN_INTERVAL = 60  # seconds
 CONF_PRECOND_SETTLE_MIN = "precond_settle_minutes"
 DEFAULT_PRECOND_SETTLE_MIN = 15  # minutes of no power after a charge = "settled"

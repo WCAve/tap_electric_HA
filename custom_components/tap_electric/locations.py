@@ -61,13 +61,17 @@ def count_sockets(location: dict) -> dict[str, int]:
     return counts
 
 
-def free_sockets(counts: dict[str, int]) -> int | None:
-    """Sockets that are certainly free, or None if no socket has a usable status.
+def free_sockets(counts: dict[str, int], count_out_of_service: bool = False) -> int | None:
+    """Free sockets, or None if no socket has a usable status.
 
-    Out of service often only means the charger lost its connection, so those
-    sockets may be free after all: see free_at_most().
+    Some chargers report idle sockets as out of service. That can't be told from
+    a real defect, so counting those as free is a choice per location.
     """
-    return counts[FREE] if counts[FREE] + counts[OCCUPIED] else None
+    free, usable = counts[FREE], counts[FREE] + counts[OCCUPIED]
+    if count_out_of_service:
+        free += counts[OUT_OF_SERVICE]
+        usable += counts[OUT_OF_SERVICE]
+    return free if usable else None
 
 
 def free_at_most(counts: dict[str, int]) -> int:

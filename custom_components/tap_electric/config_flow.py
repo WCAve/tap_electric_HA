@@ -14,6 +14,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TapApiError, TapAuthError, TapElectricClient
 from .const import (
+    CONF_COUNT_OUT_OF_SERVICE,
     CONF_IDLE_SCAN_INTERVAL,
     CONF_LOCATIONS,
     CONF_NOTIFY_CLICK_ACTION,
@@ -35,6 +36,8 @@ from .locations import place_label
 
 _LOGGER = logging.getLogger(__name__)
 
+CONF_LOCATION = "location"
+
 _TOKEN_SCHEMA = vol.Schema({vol.Required(CONF_REFRESH_TOKEN): str})
 
 
@@ -42,6 +45,27 @@ async def _validate_token(hass, token: str) -> TapElectricClient:
     client = TapElectricClient(async_get_clientsession(hass), refresh_token=token.strip())
     await client.async_validate()
     return client
+
+
+def _location_selector(
+    location_ids, places: dict[str, dict], multiple: bool = False
+) -> selector.SelectSelector:
+    """Pick locations by address; an id can be typed as well."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[
+                selector.SelectOptionDict(value=i, label=place_label(i, places.get(i)))
+                for i in location_ids
+            ],
+            multiple=multiple,
+            custom_value=True,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _clean_ids(location_ids: list[str]) -> list[str]:
+    return list(dict.fromkeys(i.strip() for i in location_ids if i.strip()))
 
 
 def _dashboard_paths(hass) -> list[str]:
@@ -69,7 +93,73 @@ class TapConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    def _connected_entry(self) -> config_entries.ConfigEntry | None:
+        loaded = self.hass.data.get(DOMAIN, {})
+        return next(
+            (e for e in self._async_current_entries() if e.entry_id in loaded), None
+        )
+
     async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """With an account connected, adding usually means another location."""
+        if self._connected_entry():
+            return self.async_show_menu(
+                step_id="user", menu_options=["location", "account"]
+            )
+        return await self.async_step_account()
+
+    async def async_step_location(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Follow a location with the account that is already connected."""
+        entry = self._connected_entry()
+        if entry is None:
+            return self.async_abort(reason="cannot_connect")
+        data = self.hass.data[DOMAIN][entry.entry_id]
+        followed = entry.options.get(CONF_LOCATIONS, [])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            location_id = user_input[CONF_LOCATION].strip()
+            if location_id in followed:
+                return self.async_abort(reason="location_already_added")
+            try:
+                await data["client"].async_get_location(location_id)
+            except TapAuthError:
+                errors["base"] = "invalid_token"
+            except TapApiError as err:
+                _LOGGER.debug("Location %s not added: %s", location_id, err)
+                errors["base"] = "location_not_found"
+            else:
+                counted = entry.options.get(CONF_COUNT_OUT_OF_SERVICE, [])
+                if user_input[CONF_COUNT_OUT_OF_SERVICE]:
+                    counted = _clean_ids([*counted, location_id])
+                self.hass.config_entries.async_update_entry(
+                    entry,
+                    options={
+                        **entry.options,
+                        CONF_LOCATIONS: [*followed, location_id],
+                        CONF_COUNT_OUT_OF_SERVICE: counted,
+                    },
+                )
+                return self.async_abort(reason="location_added")
+
+        places = data["live"].places
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_LOCATION): _location_selector(
+                    [i for i in places if i not in followed], places
+                ),
+                vol.Required(CONF_COUNT_OUT_OF_SERVICE, default=False): bool,
+            }
+        )
+        return self.async_show_form(
+            step_id="location",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
+        )
+
+    async def async_step_account(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         errors: dict[str, str] = {}
@@ -94,7 +184,7 @@ class TapConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     options={CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL},
                 )
         return self.async_show_form(
-            step_id="user", data_schema=_TOKEN_SCHEMA, errors=errors
+            step_id="account", data_schema=_TOKEN_SCHEMA, errors=errors
         )
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> FlowResult:
@@ -141,11 +231,12 @@ class TapOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         if user_input is not None:
-            user_input[CONF_LOCATIONS] = list(
-                dict.fromkeys(
-                    i.strip() for i in user_input.get(CONF_LOCATIONS, []) if i.strip()
-                )
-            )
+            user_input[CONF_LOCATIONS] = _clean_ids(user_input.get(CONF_LOCATIONS, []))
+            user_input[CONF_COUNT_OUT_OF_SERVICE] = [
+                i
+                for i in _clean_ids(user_input.get(CONF_COUNT_OUT_OF_SERVICE, []))
+                if i in user_input[CONF_LOCATIONS]
+            ]
             return self.async_create_entry(title="", data=user_input)
 
         opts = self.config_entry.options
@@ -153,10 +244,9 @@ class TapOptionsFlow(config_entries.OptionsFlow):
         # Not loaded (e.g. Tap unreachable): the followed ones can still be edited.
         data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
         places = data["live"].places if data else {}
-        location_options = [
-            selector.SelectOptionDict(value=i, label=place_label(i, places.get(i)))
-            for i in dict.fromkeys([*followed, *places])
-        ]
+        location_selector = _location_selector(
+            dict.fromkeys([*followed, *places]), places, multiple=True
+        )
         notify_services = sorted(
             self.hass.services.async_services().get("notify", {}).keys()
         )
@@ -164,16 +254,11 @@ class TapOptionsFlow(config_entries.OptionsFlow):
 
         schema = vol.Schema(
             {
+                vol.Optional(CONF_LOCATIONS, default=followed): location_selector,
                 vol.Optional(
-                    CONF_LOCATIONS, default=followed
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=location_options,
-                        multiple=True,
-                        custom_value=True,
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                ),
+                    CONF_COUNT_OUT_OF_SERVICE,
+                    default=opts.get(CONF_COUNT_OUT_OF_SERVICE, []),
+                ): location_selector,
                 vol.Optional(
                     CONF_SCAN_INTERVAL,
                     default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),

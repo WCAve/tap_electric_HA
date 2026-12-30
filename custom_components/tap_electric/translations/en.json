@@ -3,6 +3,26 @@
     "step": {
       "user": {
         "title": "Tap Electric",
+        "description": "Your Tap account is already connected.",
+        "menu_options": {
+          "location": "Show free sockets at a location",
+          "account": "Connect another Tap account"
+        }
+      },
+      "location": {
+        "title": "Add a location",
+        "description": "Uses the Tap account that is already connected.",
+        "data": {
+          "location": "Location",
+          "count_out_of_service": "Count sockets reported out of service as free"
+        },
+        "data_description": {
+          "location": "Pick a location where you have charged since version 1.1.0, or type a Tap location ID.",
+          "count_out_of_service": "Some chargers report a socket as out of service when nobody is using it. Turn this on if that is the case here."
+        }
+      },
+      "account": {
+        "title": "Tap Electric",
         "description": "Paste an access token for your Tap account (see README / CAPTURE_TOKEN.md).",
         "data": {
           "refresh_token": "Access token"
@@ -19,11 +39,15 @@
     "error": {
       "invalid_token": "That token was rejected. Capture a fresh one.",
       "cannot_connect": "Could not reach the Tap Electric API.",
-      "unknown": "Unexpected error."
+      "unknown": "Unexpected error.",
+      "location_not_found": "Tap could not find this location, or could not be reached."
     },
     "abort": {
       "already_configured": "This Tap Electric account is already set up.",
-      "reauth_successful": "Re-authentication was successful."
+      "reauth_successful": "Re-authentication was successful.",
+      "location_added": "Added. The location has its own device with a Free sockets sensor.",
+      "location_already_added": "This location has already been added.",
+      "cannot_connect": "Tap Electric is not connected at the moment. Try again later."
     }
   },
   "options": {
@@ -33,6 +57,7 @@
         "description": "Charging notifications are Android-only. Enable them and pick one or more companion-app devices.",
         "data": {
           "locations": "Show free sockets at",
+          "count_out_of_service": "Count out of service as free at",
           "scan_interval": "Poll interval while charging (seconds)",
           "idle_scan_interval": "Poll interval while idle (seconds)",
           "precond_settle_minutes": "Preconditioning: minutes idle after charge",
@@ -43,7 +68,8 @@
           "notify_click_action": "Tap action: open this dashboard"
         },
         "data_description": {
-          "locations": "Locations where you have charged since version 1.1.0. You can also type a Tap location ID."
+          "locations": "Locations where you have charged since version 1.1.0. You can also type a Tap location ID.",
+          "count_out_of_service": "Only has an effect for locations chosen above. Some chargers report a socket as out of service when nobody is using it."
         }
       }
     }

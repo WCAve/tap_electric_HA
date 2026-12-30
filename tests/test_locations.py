@@ -43,6 +43,13 @@ class FreeSocketsTest(unittest.TestCase):
         self.assertEqual(loc.free_at_most(counts), 2)
         self.assertEqual(free("OCCUPIED", "INOPERATIVE", "AVAILABLE"), 1)
 
+    def test_out_of_service_counted_as_free_if_chosen(self):
+        counts = loc.count_sockets(location("OCCUPIED", "INOPERATIVE", "INOPERATIVE"))
+        self.assertEqual(loc.free_sockets(counts, True), 2)
+        idle = loc.count_sockets(location("INOPERATIVE", "INOPERATIVE"))
+        self.assertEqual(loc.free_sockets(idle, True), 2)
+        self.assertIsNone(loc.free_sockets(loc.count_sockets(location("UNKNOWN")), True))
+
     def test_missing_status_is_unknown_not_zero(self):
         self.assertIsNone(free())
         self.assertIsNone(free("UNKNOWN", None))

@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_COUNT_OUT_OF_SERVICE, DOMAIN
 from .coordinator import TapCoordinator, TapInsightsCoordinator, TapLocationCoordinator
 from .locations import count_sockets, free_at_most, free_sockets, place_label
 from .power_stats import SessionPowerTracker
@@ -369,18 +369,22 @@ class TapFreeSocketsSensor(CoordinatorEntity[TapLocationCoordinator], SensorEnti
     def __init__(self, coordinator, entry, place: dict | None) -> None:
         super().__init__(coordinator)
         location_id = coordinator.location_id
+        self._count_out_of_service = location_id in (
+            entry.options.get(CONF_COUNT_OUT_OF_SERVICE) or []
+        )
         self._attr_unique_id = f"{entry.entry_id}_{location_id}_free_sockets"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{location_id}")},
             name=place_label(location_id, coordinator.data or place),
             manufacturer=(coordinator.data or {}).get("operator_name"),
             model="Charging location",
-            via_device=(DOMAIN, entry.entry_id),
         )
 
     @property
     def native_value(self) -> int | None:
-        return free_sockets(count_sockets(self.coordinator.data or {}))
+        return free_sockets(
+            count_sockets(self.coordinator.data or {}), self._count_out_of_service
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
