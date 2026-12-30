@@ -50,6 +50,12 @@ One **Tap Electric** device:
 - **Recent sessions** — your last 10 sessions, for the card below, updated hourly.
   Its attributes include the address of each charger.
 
+For each charging location you follow, a separate device with:
+- **Free sockets** — how many sockets are certainly free, checked every minute.
+  Some chargers often lose their connection and then report *out of service* while
+  they work fine. Those aren't counted, but the `free_at_most` attribute includes
+  them. The sensor shows *unknown* if no socket has a usable status.
+
 ## Recent sessions card
 The integration comes with a dashboard card listing your latest sessions: where and
 when, kWh, cost, price per kWh, and average / max power. There is nothing extra to
@@ -71,6 +77,8 @@ If the card isn't found right after installing, refresh your browser.
 
 ## Options
 Integration → **Configure**:
+- **Show free sockets at** — pick from the locations where you have charged since
+  v1.1.0. This also works for chargers that aren't on the public map, such as at work.
 - **Poll interval while charging** (default 60s) and **while idle** (default 5 min).
   The integration polls quickly during a session and backs off when nothing is
   happening, so it's light on the API.

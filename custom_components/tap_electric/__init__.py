@@ -1,6 +1,7 @@
 """The Tap Electric integration."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -16,6 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import TapElectricClient
 from .const import (
     CONF_IDLE_SCAN_INTERVAL,
+    CONF_LOCATIONS,
     CONF_NOTIFY_CLICK_ACTION,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_ENERGY_STEP,
@@ -31,7 +34,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
-from .coordinator import TapCoordinator, TapInsightsCoordinator
+from .coordinator import TapCoordinator, TapInsightsCoordinator, TapLocationCoordinator
 from .notifier import TapChargingNotifier
 from .power_stats import SessionPowerTracker
 from .services import async_setup_services
@@ -104,14 +107,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     power_stats = SessionPowerTracker(
         min_power, max(900, 2 * scan_interval), await power_store.async_load()
     )
+    places_store = Store(hass, 1, f"{DOMAIN}_{entry.entry_id}_places")
     live = TapCoordinator(
         hass, client, scan_interval, idle_interval,
         settle_seconds, min_power, store, restored,
         power_stats, power_store,
+        await places_store.async_load() or {}, places_store,
     )
     insights = TapInsightsCoordinator(hass, client)
     await live.async_config_entry_first_refresh()
     await insights.async_config_entry_first_refresh()
+
+    followed = entry.options.get(CONF_LOCATIONS) or []
+    locations = [TapLocationCoordinator(hass, client, i) for i in followed]
+    # Not a first_refresh: one unreachable location must not stop the integration.
+    await asyncio.gather(*(c.async_refresh() for c in locations))
+    _remove_unfollowed(hass, entry, followed)
 
     notifier: TapChargingNotifier | None = None
     targets = entry.options.get(CONF_NOTIFY_TARGETS) or []
@@ -123,10 +134,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "client": client, "live": live, "insights": insights, "notifier": notifier,
+        "locations": locations,
     }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _remove_unfollowed(hass: HomeAssistant, entry: ConfigEntry, followed: list[str]) -> None:
+    """Drop the devices (and their sensors) of locations no longer followed."""
+    keep = {(DOMAIN, entry.entry_id)} | {
+        (DOMAIN, f"{entry.entry_id}_{location_id}") for location_id in followed
+    }
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        if not device.identifiers & keep:
+            registry.async_update_device(
+                device.id, remove_config_entry_id=entry.entry_id
+            )
 
 
 async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:

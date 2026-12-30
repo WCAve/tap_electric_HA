@@ -20,7 +20,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import TapCoordinator, TapInsightsCoordinator
+from .coordinator import TapCoordinator, TapInsightsCoordinator, TapLocationCoordinator
+from .locations import count_sockets, free_at_most, free_sockets, place_label
 from .power_stats import SessionPowerTracker
 
 EUR = "EUR"
@@ -188,6 +189,10 @@ async def async_setup_entry(
     entities += [TapInsightsSensor(insights, entry, d) for d in INSIGHTS_SENSORS]
     entities.append(TapRecentSessionsSensor(insights, entry, live.power_stats))
     entities += [TapPrecondSensor(live, entry, d) for d in PRECOND_SENSORS]
+    entities += [
+        TapFreeSocketsSensor(c, entry, live.places.get(c.location_id))
+        for c in data["locations"]
+    ]
     async_add_entities(entities)
 
 
@@ -351,3 +356,40 @@ class TapPrecondSensor(CoordinatorEntity[TapCoordinator], SensorEntity):
     def native_value(self) -> Any:
         precond = self.coordinator.data.get("precond") or {}
         return self.entity_description.value_fn(precond)
+
+
+class TapFreeSocketsSensor(CoordinatorEntity[TapLocationCoordinator], SensorEntity):
+    """How many sockets are free at a followed location."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Free sockets"
+    _attr_icon = "mdi:ev-station"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator, entry, place: dict | None) -> None:
+        super().__init__(coordinator)
+        location_id = coordinator.location_id
+        self._attr_unique_id = f"{entry.entry_id}_{location_id}_free_sockets"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_{location_id}")},
+            name=place_label(location_id, coordinator.data or place),
+            manufacturer=(coordinator.data or {}).get("operator_name"),
+            model="Charging location",
+            via_device=(DOMAIN, entry.entry_id),
+        )
+
+    @property
+    def native_value(self) -> int | None:
+        return free_sockets(count_sockets(self.coordinator.data or {}))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        counts = count_sockets(self.coordinator.data or {})
+        return {
+            "total": sum(counts.values()),
+            "free_at_most": free_at_most(counts),
+            "occupied": counts["occupied"],
+            "out_of_service": counts["out_of_service"],
+            "unknown": counts["unknown"],
+            "location_id": self.coordinator.location_id,
+        }

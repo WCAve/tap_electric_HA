@@ -10,7 +10,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import TapApiError, TapAuthError
-from .const import DOMAIN
+from .const import DOMAIN, LOCATION_SCAN_INTERVAL
+from .locations import places_in_sessions
 from .power_stats import SessionPowerTracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self, hass, client, active_interval: int, idle_interval: int,
         settle_seconds: int, min_power: float, store, restored,
         power_stats: SessionPowerTracker, power_store,
+        places: dict[str, dict], places_store,
     ) -> None:
         super().__init__(
             hass, _LOGGER, name=DOMAIN,
@@ -58,6 +60,8 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._store = store
         self.power_stats = power_stats
         self._power_store = power_store
+        self.places = places  # every location charged at so far, by id
+        self._places_store = places_store
         self._pc_state = PC_DISCONNECTED
         self._pc_zero_since = None
         self._pc_session = None  # session id the state belongs to
@@ -154,6 +158,10 @@ class TapCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._save_precond()
         if self.power_stats.update(sessions, now.timestamp()):
             await self._power_store.async_save(self.power_stats.as_dict())
+        places = {**self.places, **places_in_sessions(sessions)}
+        if places != self.places:
+            self.places = places
+            await self._places_store.async_save(places)
 
         power = max((s.get("speed_kw") or 0) for s in sessions) if sessions else 0.0
         drawing = power >= self._min_power
@@ -302,3 +310,26 @@ class TapInsightsCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         result = summarize_insights(raw)
         result["recent_sessions"] = recent_sessions(raw, limit=10)
         return result
+
+
+class TapLocationCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Polls one followed location for the status of its sockets."""
+
+    def __init__(self, hass, client, location_id: str) -> None:
+        super().__init__(
+            hass, _LOGGER, name=f"{DOMAIN}_location_{location_id}",
+            update_interval=timedelta(seconds=LOCATION_SCAN_INTERVAL),
+        )
+        self.client = client
+        self.location_id = location_id
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        try:
+            location = await self.client.async_get_location(self.location_id)
+        except TapAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except TapApiError as err:
+            raise UpdateFailed(str(err)) from err
+        if not isinstance(location, dict):
+            raise UpdateFailed("unexpected location payload")
+        return location

@@ -32,6 +32,7 @@
         "title": "Tap Electric-opties",
         "description": "Laadmeldingen werken alleen op Android. Schakel ze in en kies een of meer apparaten met de companion-app.",
         "data": {
+          "locations": "Toon vrije aansluitingen bij",
           "scan_interval": "Pollinterval tijdens het laden (seconden)",
           "idle_scan_interval": "Pollinterval in rust (seconden)",
           "precond_settle_minutes": "Voorconditioneren: minuten rust na het laden",
@@ -40,6 +41,9 @@
           "notify_targets": "Stuur naar deze apparaten",
           "notify_energy_step": "Melding-updatestap (kWh)",
           "notify_click_action": "Tik-actie: open dit dashboard"
+        },
+        "data_description": {
+          "locations": "Locaties waar je sinds versie 1.1.0 hebt geladen. Je kunt ook zelf een locatie-ID van Tap invullen."
         }
       }
     }

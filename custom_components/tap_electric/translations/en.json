@@ -32,6 +32,7 @@
         "title": "Tap Electric options",
         "description": "Charging notifications are Android-only. Enable them and pick one or more companion-app devices.",
         "data": {
+          "locations": "Show free sockets at",
           "scan_interval": "Poll interval while charging (seconds)",
           "idle_scan_interval": "Poll interval while idle (seconds)",
           "precond_settle_minutes": "Preconditioning: minutes idle after charge",
@@ -40,6 +41,9 @@
           "notify_targets": "Notify these devices",
           "notify_energy_step": "Notification update step (kWh)",
           "notify_click_action": "Tap action: open this dashboard"
+        },
+        "data_description": {
+          "locations": "Locations where you have charged since version 1.1.0. You can also type a Tap location ID."
         }
       }
     }

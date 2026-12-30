@@ -15,6 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import TapApiError, TapAuthError, TapElectricClient
 from .const import (
     CONF_IDLE_SCAN_INTERVAL,
+    CONF_LOCATIONS,
     CONF_NOTIFY_CLICK_ACTION,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_ENERGY_STEP,
@@ -30,6 +31,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+from .locations import place_label
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -139,9 +141,22 @@ class TapOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         if user_input is not None:
+            user_input[CONF_LOCATIONS] = list(
+                dict.fromkeys(
+                    i.strip() for i in user_input.get(CONF_LOCATIONS, []) if i.strip()
+                )
+            )
             return self.async_create_entry(title="", data=user_input)
 
         opts = self.config_entry.options
+        followed = opts.get(CONF_LOCATIONS, [])
+        # Not loaded (e.g. Tap unreachable): the followed ones can still be edited.
+        data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        places = data["live"].places if data else {}
+        location_options = [
+            selector.SelectOptionDict(value=i, label=place_label(i, places.get(i)))
+            for i in dict.fromkeys([*followed, *places])
+        ]
         notify_services = sorted(
             self.hass.services.async_services().get("notify", {}).keys()
         )
@@ -149,6 +164,16 @@ class TapOptionsFlow(config_entries.OptionsFlow):
 
         schema = vol.Schema(
             {
+                vol.Optional(
+                    CONF_LOCATIONS, default=followed
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=location_options,
+                        multiple=True,
+                        custom_value=True,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
                 vol.Optional(
                     CONF_SCAN_INTERVAL,
                     default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
