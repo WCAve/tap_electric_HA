@@ -1,6 +1,6 @@
 """Token refresh errors: only a rejected token may trigger a re-login prompt.
 
-Needs only aiohttp:  python -m unittest discover tests
+Run on its own, this file needs only aiohttp:  python tests/test_api.py
 """
 import importlib
 import sys
