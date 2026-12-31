@@ -17,7 +17,7 @@
  * Tap a session to see its charging curve, read from Home Assistant's own history.
  */
 
-const CARD_VERSION = "1.1.0b6";
+const CARD_VERSION = "1.1.0";
 const MIN_KW = 0.1; // less than this doesn't count towards the average
 const MAX_GAP = 600; // seconds without a reading before the curve is interrupted
 

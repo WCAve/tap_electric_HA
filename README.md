@@ -41,8 +41,8 @@ One **Tap Electric** device:
   **Session cost**, **Price per kWh**, **Charger**, **Operator**, **Location**,
   **Session start**
 - **Average / Max power draw this session** (kW) — the average only counts time
-  that power was flowing. Also shown per session on the recent sessions card, for
-  sessions charged since v0.9.0.
+  that power was flowing. Also shown per session on the recent sessions card; for
+  sessions from before v0.9.0 as far back as Home Assistant's history goes.
 - **Preconditioning** (binary), **Last preconditioning**, **Preconditioning today / this week** —
   detects cabin heat/cool: power drawn after a charge has finished and settled.
 - **This month / Last month / Lifetime** — **sessions**, **energy** (kWh), **spend** (€)
